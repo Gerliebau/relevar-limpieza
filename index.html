@@ -1,0 +1,459 @@
+<!DOCTYPE html><html lang="es-AR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relevar — Control de limpieza</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0e7a86">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Relevar — Control de limpieza">
+<style>
+  :root{
+    --ink:#182230; --bg:#eef1f4; --surface:#ffffff; --surface-2:#f7f9fb;
+    --line:#e0e5ea; --line-2:#cdd5dd; --muted:#697687; --muted-2:#95a1af;
+    --teal:#0e7a86; --teal-d:#0a5b64; --teal-bg:#e3f1f2;
+    --good:#1c8a4e; --good-bg:#e6f3ea; --good-line:#bfe1cc;
+    --mid:#c07d10; --mid-bg:#fbf1dd; --mid-line:#efd9a8;
+    --bad:#bb3a3a; --bad-bg:#f8e7e7; --bad-line:#eebcbc;
+    --crit:#bb3a3a; --semi:#c07d10; --nocrit:#1c8a4e;
+    --shadow:0 1px 2px rgba(24,34,48,.06),0 4px 16px rgba(24,34,48,.05);
+    --r:12px;
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;font-size:15px}
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
+
+  /* ---- top bar ---- */
+  .topbar{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:16px;padding:12px 20px;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:column;line-height:1.2}
+  .brand b{font-weight:600;font-size:15px;letter-spacing:-.01em}
+  .brand span{font-size:12px;color:var(--muted)}
+  .brand .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);margin-right:7px;vertical-align:middle}
+  .scope{margin-left:auto;font-size:12px;color:var(--muted);text-align:right;line-height:1.35}
+  .scope b{color:var(--ink);font-weight:600}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:500;
+    padding:7px 14px;border-radius:7px;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+  .ico{width:15px;height:15px;flex:none;display:inline-block}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 20px 64px}
+  .view{display:none}
+  .view.on{display:block}
+
+  /* ================= TABLERO ================= */
+  .board-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  .board-head h1{font-size:21px;font-weight:600;letter-spacing:-.02em;margin:0}
+  .board-head .sub{font-size:13px;color:var(--muted);margin-top:3px}
+  .selwrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+  select,input[type=text],input[type=date],textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);
+    border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}
+  select:focus,input:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+  .note-min{font-size:12px;color:var(--muted);background:var(--teal-bg);border:1px solid #cfe6e7;color:var(--teal-d);
+    padding:4px 10px;border-radius:20px;white-space:nowrap}
+
+  .cards{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+  .card h3{margin:0 0 2px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .card .h3sub{font-size:12px;color:var(--muted-2);margin-bottom:14px}
+
+  /* conformidad card */
+  .kpi{display:flex;align-items:baseline;gap:12px}
+  .kpi .big{font-size:58px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .kpi .unit{font-size:24px;font-weight:600;color:var(--muted)}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px}
+  .pill .d{width:7px;height:7px;border-radius:50%}
+  .p-good{background:var(--good-bg);color:var(--good);border:1px solid var(--good-line)}
+  .p-mid{background:var(--mid-bg);color:var(--mid);border:1px solid var(--mid-line)}
+  .p-bad{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line)}
+  .meter{height:8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);margin:14px 0 6px;overflow:hidden;position:relative}
+  .meter i{position:absolute;top:0;left:0;bottom:0;border-radius:6px}
+  .meter .thr{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted-2)}
+  .kpi-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--muted-2)}
+  .drillbtn{margin-top:16px;width:100%;border:1px solid var(--teal);background:var(--teal-bg);color:var(--teal-d);
+    font:inherit;font-weight:600;font-size:13px;padding:9px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .drillbtn:hover{background:#d5e9ea}
+
+  /* incidentes card */
+  .inc-total{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
+  .inc-total small{font-size:13px;font-weight:500;color:var(--muted);margin-left:6px}
+  .bars{margin-top:14px;display:flex;flex-direction:column;gap:9px}
+  .bar-row{display:grid;grid-template-columns:1fr 40px;gap:10px;align-items:center;font-size:12.5px}
+  .bar-row .lbl{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-track{grid-column:1 / -1;height:7px;background:var(--surface-2);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+  .bar-track i{display:block;height:100%;background:var(--teal);border-radius:5px}
+  .bg-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:4px}
+
+  /* documentacion card */
+  .doclist{display:flex;flex-direction:column;gap:1px;margin-top:6px}
+  .doc{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .doc:last-child{border-bottom:0}
+  .doc .nm{flex:1;font-size:13.5px}
+  .doc .nm small{display:block;color:var(--muted-2);font-size:11px}
+  .st{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+  .st-ok{background:var(--good-bg);color:var(--good)}
+  .st-warn{background:var(--mid-bg);color:var(--mid)}
+  .st-bad{background:var(--bad-bg);color:var(--bad)}
+  .doc-note{font-size:11.5px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px dashed var(--line-2);line-height:1.45}
+
+  /* ---- drill panel ---- */
+  .drill{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;display:none}
+  .drill.on{display:block}
+  .crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:13px}
+  .crumbs a{color:var(--teal-d);cursor:pointer;font-weight:500;padding:2px 6px;border-radius:6px}
+  .crumbs a:hover{background:var(--teal-bg)}
+  .crumbs .cur{color:var(--ink);font-weight:600;padding:2px 6px}
+  .crumbs .sep{color:var(--muted-2)}
+  .crumbs .close{margin-left:auto;color:var(--muted);cursor:pointer;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px}
+  .crumbs .close:hover{background:var(--line)}
+  .drill-body{padding:18px}
+  .drill-title{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .drill-title b{color:var(--ink)}
+
+  .row{display:flex;align-items:center;gap:14px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--surface);transition:border-color .12s,background .12s}
+  .row.klik:hover{border-color:var(--teal);background:var(--teal-bg)}
+  .row .chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:6px;white-space:nowrap}
+  .chip-crit{background:var(--bad-bg);color:var(--crit);border:1px solid var(--bad-line)}
+  .chip-semi{background:var(--mid-bg);color:var(--semi);border:1px solid var(--mid-line)}
+  .chip-no{background:var(--good-bg);color:var(--nocrit);border:1px solid var(--good-line)}
+  .row .grow{flex:1;min-width:0}
+  .row .grow b{font-weight:600;font-size:14.5px}
+  .row .grow small{display:block;color:var(--muted);font-size:12px}
+  .row .conf{font-size:20px;font-weight:700;letter-spacing:-.02em;text-align:right}
+  .row .weight{font-size:12px;color:var(--muted);text-align:right;min-width:96px}
+  .row .arrow{color:var(--muted-2);font-size:18px}
+  .c-good{color:var(--good)}.c-mid{color:var(--mid)}.c-bad{color:var(--bad)}
+
+  .formula{margin:14px 0 4px;padding:14px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.9}
+  .formula .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;display:block;margin-bottom:6px}
+  .formula .eq{color:var(--muted)}
+  .formula .res{font-weight:700;font-size:17px}
+
+  /* relevamiento cards (nivel 4) */
+  .relgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .rel{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+  .rel.hasinc{border-color:var(--bad-line)}
+  .rel-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:12.5px}
+  .rel-h b{font-weight:600}
+  .rel-h .ok{margin-left:auto;font-size:11px;font-weight:600;color:var(--good)}
+  .rel-h .no{margin-left:auto;font-size:11px;font-weight:600;color:var(--bad)}
+  .rel-b{padding:12px}
+  .kv{font-size:12.5px;margin-bottom:5px;color:var(--muted)}
+  .kv b{color:var(--ink);font-weight:500}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+  .tag{font-size:11px;padding:2px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+  .tag.inc{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad);font-weight:500}
+  .obs{font-size:12.5px;background:var(--mid-bg);border:1px solid var(--mid-line);color:#7a5209;border-radius:8px;padding:8px 10px;margin-top:8px}
+  .photo{margin-top:10px;display:flex;align-items:center;gap:10px;border:1px dashed var(--line-2);border-radius:8px;padding:8px 10px;background:var(--surface-2)}
+  .photo .thumb{width:44px;height:44px;border-radius:6px;background:linear-gradient(135deg,#dfe6ec,#c9d3dc);display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+  .photo small{font-size:11.5px;color:var(--muted)}
+  .photo .mono{font-size:12px;color:var(--ink)}
+
+  /* ---- incident tracking table ---- */
+  .tblcard{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+  .tblcard .h{padding:16px 18px 0}
+  .tblcard h3{margin:0;font-size:14px;font-weight:600}
+  .tblcard .h p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;padding:8px 18px;border-bottom:1px solid var(--line)}
+  td{padding:11px 18px;border-bottom:1px solid var(--line);color:var(--ink)}
+  tr:last-child td{border-bottom:0}
+  .badge{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+  .b-open{background:var(--bad-bg);color:var(--bad)}
+  .b-gest{background:var(--mid-bg);color:var(--mid)}
+  .b-res{background:var(--good-bg);color:var(--good)}
+
+  /* ================= CELULAR ================= */
+  .phone-stage{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .phone{width:380px;max-width:100%;background:#0e1621;border-radius:34px;padding:12px;box-shadow:0 10px 40px rgba(24,34,48,.22);flex:none}
+  .screen{background:var(--surface);border-radius:24px;overflow:hidden;max-height:74vh;overflow-y:auto}
+  .app-top{padding:16px 18px 14px;color:#fff;position:sticky;top:0;z-index:2}
+  .app-top.b-crit{background:var(--crit)}.app-top.b-semi{background:var(--semi)}.app-top.b-no{background:var(--nocrit)}.app-top.b-none{background:var(--teal)}
+  .app-top .t{font-weight:600;font-size:15px}
+  .app-top .s{font-size:12px;opacity:.9;margin-top:2px}
+  .app-body{padding:16px 18px 22px}
+  .q{margin-bottom:18px}
+  .q .qt{font-size:13.5px;font-weight:600;margin-bottom:8px}
+  .q .qt .req{color:var(--bad);font-weight:600}
+  .q .hint{font-size:11.5px;color:var(--muted);margin-bottom:8px;margin-top:-4px}
+  .opts{display:flex;flex-direction:column;gap:7px}
+  .opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line-2);border-radius:9px;padding:10px 12px;font-size:13.5px;cursor:pointer;background:var(--surface)}
+  .opt:hover{border-color:var(--teal)}
+  .opt input{accent-color:var(--teal);width:16px;height:16px}
+  .opt.sel{border-color:var(--teal);background:var(--teal-bg)}
+  .opt.sel.b-crit{border-color:var(--crit);background:var(--bad-bg)}
+  .opt.sel.b-semi{border-color:var(--semi);background:var(--mid-bg)}
+  .opt.sel.b-no{border-color:var(--nocrit);background:var(--good-bg)}
+  .inline{display:flex;gap:10px}.inline .q{flex:1}
+  input[type=date],select.full{width:100%}
+  textarea{width:100%;min-height:64px;resize:vertical}
+  .filebox{border:1px dashed var(--line-2);border-radius:9px;padding:14px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer;background:var(--surface-2)}
+  .filebox:hover{border-color:var(--teal);color:var(--teal-d)}
+  .err{font-size:12px;color:var(--bad);margin-top:6px;display:none}
+  .err.on{display:block}
+  .send{width:100%;border:0;background:var(--teal);color:#fff;font:inherit;font-weight:600;font-size:15px;padding:13px;border-radius:11px;cursor:pointer;margin-top:6px}
+  .send:hover{background:var(--teal-d)}
+  .phone-side{max-width:300px;font-size:13px;color:var(--muted);padding-top:8px}
+  .phone-side h4{font-size:13px;color:var(--ink);margin:0 0 8px;font-weight:600}
+  .phone-side ul{margin:0;padding-left:18px;line-height:1.7}
+  .phone-side li b{color:var(--ink);font-weight:600}
+  .switch{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:12.5px}
+  .toggle{position:relative;width:38px;height:22px;background:var(--line-2);border-radius:12px;cursor:pointer;flex:none;transition:background .15s}
+  .toggle.on{background:var(--teal)}
+  .toggle b{position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .15s}
+  .toggle.on b{transform:translateX(16px)}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;
+    padding:13px 18px;border-radius:11px;font-size:13.5px;box-shadow:0 8px 28px rgba(0,0,0,.28);opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .2s;z-index:60;display:flex;align-items:center;gap:11px;max-width:92vw}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast .k{color:#7fe0a6;font-weight:600}
+
+  .demo-note{font-size:11.5px;color:var(--muted-2);text-align:center;margin-top:20px;line-height:1.5}
+  @media(max-width:900px){.cards{grid-template-columns:1fr}.relgrid{grid-template-columns:1fr}.scope{margin-left:0;text-align:left;width:100%}}
+
+/* extra */
+.instbtn{border:1px solid var(--teal);background:var(--teal-bg);color:var(--teal-d);font:inherit;font-weight:600;font-size:13px;padding:8px 14px;border-radius:9px;cursor:pointer;align-items:center;gap:6px;white-space:nowrap}
+.instbtn:hover{background:#d5e9ea}
+
+body{background:var(--bg)}
+.rl-wrap{max-width:460px;margin:0 auto;padding:14px 12px 40px}
+.rl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px 14px}
+.rl-head b{font-weight:600;font-size:17px;letter-spacing:-.01em}
+.rl-head span{display:block;font-size:11.5px;color:var(--muted)}
+.rl-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.rl-card2{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-top:16px;padding:14px 14px 8px}
+.rl-c2head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rl-c2head h3{margin:0;font-size:13px;font-weight:600}
+.vac{border:1px solid var(--line-2);background:var(--surface);color:var(--muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer}
+.vac:hover{border-color:var(--bad);color:var(--bad)}
+.citem{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.citem:last-child{border-bottom:0}
+.citem .grow{flex:1;min-width:0}
+.citem .grow b{font-size:13.5px;font-weight:600}
+.citem .grow small{display:block;color:var(--muted);font-size:11.5px}
+.cstate{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.cstate.ok{background:var(--good-bg);color:var(--good)}
+.cstate.no{background:var(--bad-bg);color:var(--bad)}
+.empty{font-size:12.5px;color:var(--muted-2);text-align:center;padding:16px 0}
+.rl-foot{font-size:11.5px;color:var(--muted-2);text-align:center;margin-top:18px;line-height:1.5}
+.app-body{padding:16px 16px 20px}
+</style></head><body>
+<div class="rl-wrap">
+  <div class="rl-head">
+    <div><b>Relevar</b><span>Control de limpieza · Hospital Córdoba · Glosyc S.R.L.</span></div>
+    <button id="installbtn" class="instbtn" style="display:none" onclick="doInstall()">⤓ Instalar</button>
+  </div>
+  <div class="rl-card">
+    <div class="app-top b-none" id="app-top"><div class="t">Nuevo control</div><div class="s" id="app-top-sub">Hospital Córdoba · Glosyc S.R.L.</div></div>
+    <div class="app-body" id="form"></div>
+  </div>
+  <div class="rl-card2">
+    <div class="rl-c2head"><h3>Cargados en este dispositivo (<span id="count">0</span>)</h3><button class="vac" onclick="vaciar()">Vaciar</button></div>
+    <div id="cargados-list"></div>
+  </div>
+  <div class="rl-foot">Funciona sin conexión una vez instalada. En iPhone: Compartir → “Agregar a inicio”.</div>
+</div>
+<div class="toast" id="toast"><span class="k" id="toast-k">✓</span><span id="toast-t"></span></div>
+<script>
+
+/* ============ DATOS ============ */
+const AREAS=[
+ {id:'uti',n:'UTI',h:'Hospital Córdoba',p:'2º piso',b:'critica'},
+ {id:'uco',n:'UCO',h:'Hospital Córdoba',p:'2º piso',b:'critica'},
+ {id:'quiro',n:'Quirófanos 1 a 6',h:'Hospital Córdoba',p:'2º piso',b:'critica'},
+ {id:'trasp',n:'Trasplante',h:'Hospital Córdoba',p:'2º piso',b:'critica'},
+ {id:'ester',n:'Esterilización',h:'Hospital Córdoba',p:'3º piso',b:'critica'},
+ {id:'neuro',n:'Neurocirugía',h:'Hospital Córdoba',p:'3º piso',b:'critica'},
+ {id:'onco',n:'Oncología',h:'Hospital Córdoba',p:'1º piso',b:'critica'},
+ {id:'iqcrit',n:'Internado, UTI y quirófanos',h:'Instituto del Quemado',p:'—',b:'critica'},
+ {id:'hemodial',n:'Hemodiálisis',h:'IMAC',p:'3º piso',b:'critica'},
+ {id:'intgen',n:'Internado general',h:'Hospital Córdoba',p:'4º piso',b:'semi'},
+ {id:'clinica',n:'Clínica médica',h:'Hospital Córdoba',p:'1º piso',b:'semi'},
+ {id:'guardia',n:'Guardia central',h:'Hospital Córdoba',p:'PB',b:'semi'},
+ {id:'rayos',n:'Rayos',h:'Hospital Córdoba',p:'Subsuelo',b:'semi'},
+ {id:'imacce',n:'Consultorios externos',h:'IMAC',p:'PB',b:'semi'},
+ {id:'iqing',n:'Ingreso y sectores varios',h:'Instituto del Quemado',p:'—',b:'semi'},
+ {id:'admin',n:'Administración y oficinas',h:'Hospital Córdoba',p:'5º piso y PB',b:'no'},
+ {id:'ext',n:'Exteriores y jardines',h:'Hospital Córdoba',p:'—',b:'no'},
+ {id:'serv',n:'Servicios varios (cocina, almacenes)',h:'Hospital Córdoba',p:'Subsuelo',b:'no'},
+ {id:'pasillos',n:'Pasillos generales',h:'Hospital Córdoba',p:'—',b:'no'},
+];
+const AMAP=Object.fromEntries(AREAS.map(a=>[a.id,a]));
+const BANDAS={critica:{n:'Áreas críticas',peso:4,chip:'chip-crit',ref:95},semi:{n:'Áreas semicríticas',peso:2,chip:'chip-semi',ref:90},no:{n:'Áreas no críticas',peso:1,chip:'chip-no',ref:82}};
+const TURNOS=['Mañana','Tarde','Noche'];
+const INCT={fi:'Falta de insumos',sa:'Suciedad evidente (artefactos y mobiliario)',sp:'Suciedad evidente (pisos y ventanas)',ot:'Otros'};
+const INCK=['fi','sa','sp','ot'];
+const LUGARES={
+  critica:['Habitaciones de pacientes','Oficinas y baños','Central / office','Vestuarios','Pasillo interno'],
+  semi:['Consultorios','Salas de espera','Baños públicos','Office de enfermería'],
+  no:['Oficinas','Externos y hall','Baños públicos','Pasillos generales']};
+const TAREAS=['Limpieza','Residuos','Reposición de insumos','Limpieza general'];
+const RELEVA=['M. Bustos','T. Carballo','A. Sánchez','V. Carballo','F. Breglia','L. Correa','Personal de enfermería'];
+const OBSPOOL={
+  fi:['Faltan bolsas rojas en el office','Sin toallas de papel en el dispenser','Reposición de alcohol en gel pendiente','Faltante de guantes talle M'],
+  sa:['Mesada con restos, se solicita repaso','Mobiliario del entorno con polvo','Camilla sin desinfección visible'],
+  sp:['Piso con marcas en zona de circulación','Ventana interna con suciedad','Derrame no señalizado en pasillo'],
+  ot:['Bolsa roja mal segregada (residuo común)','Carro de limpieza fuera de lugar','Cartilla de baño sin firmar']};
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rnd=mulberry32(20260601);
+const pick=arr=>arr[Math.floor(rnd()*arr.length)];
+const dd=d=>String(d).padStart(2,'0');
+
+/* ============ CELULAR / FORMULARIO ============ */
+let hl=true;
+function toggleHL(){hl=!hl;document.getElementById('hl-toggle').classList.toggle('on',hl);}
+let fmode='control', fcrit='', fmsg='';
+function bcls(b){return b==='critica'?'b-crit':b==='semi'?'b-semi':b==='no'?'b-no':'b-none';}
+function renderForm(){
+  const top=document.getElementById('app-top');
+  top.className='app-top '+(fmode==='doc'?'b-none':bcls(fcrit));
+  document.getElementById('app-top-sub').textContent='Hospital Córdoba · Glosyc S.R.L.'+(fcrit&&fmode==='control'?' · '+(fcrit==='critica'?'Área crítica':fcrit==='semi'?'Área semicrítica':'Área no crítica'):'');
+  const f=document.getElementById('form');
+  let h=`<div class="q"><div class="qt">¿Qué venís a hacer?</div><div class="opts">
+    <label class="opt ${fmode==='control'?'sel':''}"><input type="radio" name="mode" ${fmode==='control'?'checked':''} onchange="fmode='control';fmsg='';renderForm()"> Hacer un control</label>
+    <label class="opt ${fmode==='doc'?'sel':''}"><input type="radio" name="mode" ${fmode==='doc'?'checked':''} onchange="fmode='doc';fmsg='';renderForm()"> Cargar un documento</label>
+  </div></div>`;
+
+  if(fmode==='doc'){
+    h+=`<div class="inline">
+      <div class="q"><div class="qt">Fecha</div><input type="date" value="2026-06-30"></div>
+      <div class="q"><div class="qt">Tipo</div><select class="full">
+        <option>Certificado de limpieza de tanque</option><option>Desratización / plagas</option>
+        <option>Análisis microbiológico</option><option>Capacitación</option><option>A.R.T. / F.931</option><option>Otro</option></select></div></div>
+      <div class="q"><div class="qt">Documento (PDF o foto)</div><div class="filebox" onclick="fakeFile(this)">📎 Tocá para adjuntar el archivo${hl?'<div style="margin-top:4px;color:var(--nocrit);font-weight:600;font-size:11px">Sin el "truco del 0": entrás directo a subir</div>':''}</div></div>
+      <button class="send" onclick="submitDoc()">Cargar documento</button>`;
+    f.innerHTML=h; return;
+  }
+
+  // control
+  h+=`<div class="inline">
+    <div class="q"><div class="qt">Fecha <span class="req">*</span></div><input type="date" id="f-fecha" value="2026-06-30"></div>
+    <div class="q"><div class="qt">Turno <span class="req">*</span></div><select class="full" id="f-turno"><option>Mañana</option><option>Tarde</option><option>Noche</option></select></div></div>`;
+
+  h+=`<div class="q"><div class="qt">Criticidad del área <span class="req">*</span></div>
+    ${hl?'<div class="hint">Recolorea el formulario y filtra los lugares (en el formulario viejo era texto libre).</div>':''}
+    <div class="opts">
+    ${[['critica','Crítica'],['semi','Semicrítica'],['no','No crítica']].map(([v,l])=>
+      `<label class="opt ${fcrit===v?'sel '+bcls(v):''}"><input type="radio" name="crit" ${fcrit===v?'checked':''} onchange="fcrit='${v}';renderForm()"> ${l}</label>`).join('')}
+    </div></div>`;
+
+  if(fcrit){
+    const lugares=AREAS.filter(a=>a.b===fcrit);
+    h+=`<div class="q"><div class="qt">Lugar / área <span class="req">*</span></div>
+      <select class="full" id="f-area">${lugares.map(a=>`<option value="${a.id}">${a.n}${a.h!=='Hospital Córdoba'?' — '+a.h:''}</option>`).join('')}</select></div>`;
+
+    h+=`<div class="q"><div class="qt">Tareas de limpieza</div><div class="opts">
+      ${TAREAS.map((t,i)=>`<label class="opt"><input type="checkbox" class="f-tarea" value="${t}" ${i===0?'checked':''}> ${t}</label>`).join('')}</div></div>`;
+
+    h+=`<div class="q"><div class="qt">Cantidad de personal</div>
+      <div class="hint">Cualitativo, como pidieron en las entrevistas.</div>
+      <div class="opts">
+      <label class="opt"><input type="radio" name="pers" value="Adecuada" checked> Adecuada</label>
+      <label class="opt"><input type="radio" name="pers" value="Insuficiente"> Insuficiente</label></div></div>`;
+
+    h+=`<div class="q"><div class="qt">Desviaciones detectadas</div>
+      ${hl?'<div class="hint">Si marcás una, la observación pasa a ser obligatoria.</div>':''}
+      <div class="opts">
+      ${INCK.map(k=>`<label class="opt"><input type="checkbox" class="f-inc" value="${k}" onchange="renderForm()"> ${INCT[k]}</label>`).join('')}</div></div>`;
+
+    const anyInc=document.querySelectorAll('.f-inc:checked').length>0;
+    h+=`<div class="q"><div class="qt">Observación ${anyInc?'<span class="req">*</span>':''}</div>
+      <textarea id="f-obs" placeholder="${anyInc?'Detallá la desviación…':'Opcional'}"></textarea>
+      <div class="err" id="f-err">Marcaste una desviación: detallá la observación para poder enviar.</div></div>`;
+
+    if(anyInc) h+=`<div class="q"><div class="qt">Foto de la desviación</div><div class="filebox" onclick="fakeFile(this)">📷 Adjuntar foto (hasta 5)</div></div>`;
+
+    h+=`<div class="q"><div class="qt">Documentos asociados</div><div class="opts">
+      ${['Capacitación','Asistencia','Uniforme','Insumos','Análisis de superficie'].map(d=>`<label class="opt"><input type="checkbox"> ${d}</label>`).join('')}</div></div>`;
+
+    h+=`<div class="q"><div class="qt">Supervisor <span class="req">*</span></div><input type="text" id="f-sup" placeholder="Nombre de quien releva"></div>`;
+    h+=`<button class="send" onclick="submitControl()">Enviar control</button>`;
+  }
+  f.innerHTML=h;
+  // re-mark selected inc
+}
+function fakeFile(el){el.innerHTML='✓ Archivo adjunto: <span class="mono">'+(fmode==='doc'?'certificado.pdf':'IMG_'+Math.floor(1000+Math.random()*8999)+'.jpg')+'</span>';el.style.color='var(--nocrit)';el.style.borderColor='var(--nocrit)';}
+
+function submitControl(){
+  if(!fcrit){return;}
+  const areaId=document.getElementById('f-area').value;
+  const turno=document.getElementById('f-turno').value;
+  const fecha=document.getElementById('f-fecha').value;
+  const inc=[...document.querySelectorAll('.f-inc:checked')].map(x=>x.value);
+  const obs=(document.getElementById('f-obs').value||'').trim();
+  const sup=(document.getElementById('f-sup').value||'').trim();
+  if(inc.length && !obs){document.getElementById('f-err').classList.add('on');return;}
+  const tareas=[...document.querySelectorAll('.f-tarea:checked')].map(x=>x.value);
+  const pers=(document.querySelector('input[name=pers]:checked')||{}).value||'Adecuada';
+  const d=parseInt((fecha||'2026-06-30').split('-')[2],10)||30;
+  const score=Math.max(0,1-0.25*inc.length);
+  RECS.push({id:++RID,areaId,b:fcrit,d,fecha:dd(d)+'/06',turno,lugares:[LUGARES[fcrit][0]],
+    tareas:tareas.length?tareas:['Limpieza'],personal:pers,inc,score,
+    obs:obs||'', foto:inc.length?'IMG_'+Math.floor(1000+Math.random()*8999)+'.jpg':'',
+    relevo:sup||'Personal de enfermería'});
+  renderBoard();
+  if(drill.open)renderDrill();
+  const a=AMAP[areaId];
+  toast(`Control agregado en ${a.n}. Conformidad recalculada: ${kpi().val.toFixed(1)}%`);
+  // reset light
+  fcrit=''; renderForm();
+}
+function submitDoc(){ toast('Documento cargado. Actualiza la vigencia en el panel de documentación.'); fmode='control'; renderForm(); }
+
+let toastT;
+function toast(msg){const t=document.getElementById('toast');document.getElementById('toast-t').textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3400);}
+
+/* ---- persistencia local (reemplaza el submit del prototipo unico) ---- */
+function loadRecs(){try{return JSON.parse(localStorage.getItem('relevamientos_v1'))||[]}catch(e){return[]}}
+function saveRecs(a){try{localStorage.setItem('relevamientos_v1',JSON.stringify(a))}catch(e){}}
+var MEM=loadRecs();
+function submitControl(){
+  if(!fcrit)return;
+  var areaId=document.getElementById('f-area').value;
+  var turno=document.getElementById('f-turno').value;
+  var fecha=document.getElementById('f-fecha').value;
+  var inc=[].slice.call(document.querySelectorAll('.f-inc:checked')).map(function(x){return x.value;});
+  var obs=(document.getElementById('f-obs').value||'').trim();
+  var sup=(document.getElementById('f-sup').value||'').trim();
+  if(inc.length && !obs){document.getElementById('f-err').classList.add('on');return;}
+  var tareas=[].slice.call(document.querySelectorAll('.f-tarea:checked')).map(function(x){return x.value;});
+  var pers=(document.querySelector('input[name=pers]:checked')||{}).value||'Adecuada';
+  var rec={ts:Date.now(),areaId:areaId,area:(AMAP[areaId]||{}).n||areaId,banda:fcrit,fecha:fecha,turno:turno,
+    tareas:tareas.length?tareas:['Limpieza'],personal:pers,inc:inc.map(function(i){return INCT[i];}),obs:obs,supervisor:sup||'—'};
+  MEM.unshift(rec); saveRecs(MEM); renderList();
+  toast('Control guardado en este dispositivo ✓');
+  fcrit=''; renderForm(); window.scrollTo({top:0,behavior:'smooth'});
+}
+function submitDoc(){ toast('Documento cargado (queda en administración).'); fmode='control'; renderForm(); }
+function vaciar(){ if(confirm('¿Borrar todos los controles cargados en este dispositivo?')){ MEM=[]; saveRecs(MEM); renderList(); } }
+function renderList(){
+  document.getElementById('count').textContent=MEM.length;
+  var box=document.getElementById('cargados-list');
+  if(!MEM.length){box.innerHTML='<div class="empty">Todavía no cargaste controles en este dispositivo.</div>';return;}
+  box.innerHTML=MEM.slice(0,30).map(function(r){
+    var bch={critica:['chip-crit','Crítica'],semi:['chip-semi','Semi'],no:['chip-no','No crít']}[r.banda]||['chip-no',''];
+    var withInc=r.inc&&r.inc.length;
+    return '<div class="citem"><span class="chip '+bch[0]+'">'+bch[1]+'</span>'
+      +'<div class="grow"><b>'+r.area+'</b><small>'+(r.fecha||'')+' · '+r.turno+' · '+(r.supervisor||'')+'</small></div>'
+      +'<span class="cstate '+(withInc?'no':'ok')+'">'+(withInc?'Con desvío':'Conforme')+'</span></div>';
+  }).join('');
+}
+
+
+/* ============ PWA ============ */
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;var b=document.getElementById('installbtn');if(b)b.style.display='inline-flex';});
+function doInstall(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;var b=document.getElementById('installbtn');if(b)b.style.display='none';}}
+
+renderForm(); renderList();
+</script></body></html>
